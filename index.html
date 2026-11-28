@@ -79,11 +79,13 @@
   window.addEventListener("DOMContentLoaded", function() {
     var keyBox = document.getElementById("keyBox");
     var keyMsg = document.getElementById("keyMsg");
-    var savedKey = "";
-    try { savedKey = localStorage.getItem("gemini_key") || ""; } catch (e) {}
-    if (savedKey && keyBox) {
-      keyBox.value = savedKey;
-      if (keyMsg) keyMsg.textContent = "Key saved hai.";
+  var DEFAULT_KEY = "AQ.Ab8RN6JlDCSc7cUCvB_nNVhe5EMKVw2ozKSEuHbpAhFCeqWesw";
+    var savedkey = "";
+    try { savedkey = localStorage.getItem("gemini_key") || ""; } catch (e) {}
+    var activeKey = savedkey || DEFAULT_KEY;
+    if (activeKey && keyBox) {
+      keyBox.value = activeKey;
+      if (keyMsg) keyMsg.textContent = savedkey ? "Key saved hai." : "Default key active hai.";
     }
 
     var saveKeyBtn = document.getElementById("saveKey");

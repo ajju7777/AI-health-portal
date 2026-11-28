@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Health Doctor Portal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen p-4">
+  <div class="max-w-3xl mx-auto space-y-4">
+    <h1 class="text-2xl font-bold text-teal-800">AI Health Doctor Portal</h1>
+
+    <!-- API Key Box -->
+    <div class="bg-white p-4 rounded-xl border space-y-2">
+      <div class="flex gap-2">
+        <input id="keyBox" type="password" placeholder="Gemini API Key yahan paste karein" class="flex-1 border rounded px-3 py-2 text-sm" />
+        <button id="saveKey" type="button" class="bg-teal-700 text-white px-4 py-2 rounded text-sm font-semibold">Save Key</button>
+      </div>
+      <div id="keyMsg" class="text-xs text-slate-600"></div>
+    </div>
+
+    <!-- Language & Doctor Appointment -->
+    <div class="bg-white p-4 rounded-xl border space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <label for="langSel" class="text-sm font-semibold">Bhasha:</label>
+          <select id="langSel" class="border rounded px-2 py-1 text-sm">
+            <option value="hi-IN">Hindi (hi-IN)</option>
+            <option value="en-US">English (en-US)</option>
+          </select>
+        </div>
+        <button id="docBtn" type="button" class="bg-slate-800 text-white px-3 py-1.5 rounded text-sm">Book Doctor</button>
+      </div>
+
+      <div id="docBox" class="hidden border-t pt-3 space-y-2">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input id="pName" type="text" placeholder="Patient ka naam" class="border rounded px-3 py-1.5 text-sm" />
+          <input id="pDate" type="date" class="border rounded px-3 py-1.5 text-sm" />
+        </div>
+        <button id="confDoc" type="button" class="bg-teal-600 text-white px-4 py-1.5 rounded text-sm">Confirm Appointment</button>
+        <div id="docMsg" class="text-sm font-medium text-teal-700"></div>
+      </div>
+    </div>
+
+    <!-- Chat & Report Upload -->
+    <div class="bg-white p-4 rounded-xl border space-y-3">
+      <div id="chatBox" class="h-72 overflow-y-auto bg-slate-50 border rounded-xl p-3 space-y-2"></div>
+
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <input id="imgFile" type="file" accept="image/*" class="text-xs" />
+        <span id="imgStatus" class="text-teal-700 font-medium"></span>
+      </div>
+
+      <div class="flex gap-2">
+        <input id="msgBox" type="text" placeholder="Apni problem ya report ke baare mein likhein..." class="flex-1 border rounded px-3 py-2 text-sm" />
+        <button id="micBtn" type="button" class="bg-amber-500 text-white px-3 py-2 rounded text-sm font-semibold">Mic</button>
+        <button id="sendBtn" type="button" class="bg-teal-600 text-white px-4 py-2 rounded text-sm font-semibold">Send</button>
+      </div>
+    </div>
+
+    <!-- Emergency SOS & Contacts -->
+    <div class="bg-white p-4 rounded-xl border space-y-3">
+      <h2 class="font-bold text-sm text-rose-700">Emergency Contacts & GPS SOS</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <input id="cName" type="text" placeholder="Naam" class="border rounded px-3 py-1.5 text-sm" />
+        <input id="cNum" type="text" placeholder="Phone number" class="border rounded px-3 py-1.5 text-sm" />
+        <button id="addC" type="button" class="bg-slate-700 text-white px-3 py-1.5 rounded text-sm">Add Contact</button>
+      </div>
+      <div id="cBox" class="text-sm space-y-1"></div>
+      <div class="flex flex-wrap items-center gap-2 pt-1">
+        <button id="gpsBtn" type="button" class="bg-blue-600 text-white px-3 py-1.5 rounded text-sm">Get GPS</button>
+        <button id="sosBtn" type="button" class="bg-rose-600 text-white px-4 py-1.5 rounded text-sm font-bold">Send SOS</button>
+        <span id="gpsText" class="text-xs text-slate-600"></span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  window.addEventListener("DOMContentLoaded", function() {
+    var keyBox = document.getElementById("keyBox");
+    var keyMsg = document.getElementById("keyMsg");
+    var savedKey = "";
+    try { savedKey = localStorage.getItem("gemini_key") || ""; } catch (e) {}
+    if (savedKey && keyBox) {
+      keyBox.value = savedKey;
+      if (keyMsg) keyMsg.textContent = "Key saved hai.";
+    }
+
+    var saveKeyBtn = document.getElementById("saveKey");
+    if (saveKeyBtn) {
+      saveKeyBtn.onclick = function() {
+        var k = keyBox ? keyBox.value.trim() : "";
+        if (!k) {
+          if (keyMsg) keyMsg.textContent = "Pehle key paste karein.";
+          return;
+        }
+        try { localStorage.setItem("gemini_key", k); } catch (e) {}
+        if (keyMsg) keyMsg.textContent = "Key save ho gayi!";
+      };
+    }
+
+    var docBtn = document.getElementById("docBtn");
+    var docBox = document.getElementById("docBox");
+    if (docBtn && docBox) {
+      docBtn.onclick = function() {
+        docBox.classList.toggle("hidden");
+      };
+    }
+
+    var confDoc = document.getElementById("confDoc");
+    if (confDoc) {
+      confDoc.onclick = function() {
+        var n = document.getElementById("pName").value.trim();
+        var d = document.getElementById("pDate").value;
+        if (!n || !d) return;
+        document.getElementById("docMsg").textContent = "Booked: " + n + " on " + d;
+      };
+    }
+
+    var historyList = [];
+    var imgBase64 = "";
+    var imgMime = "";
+    var imgFile = document.getElementById("imgFile");
+    if (imgFile) {
+      imgFile.onchange = function(e) {
+        var f = e.target.files[0];
+        if (!f) return;
+        var r = new FileReader();
+        r.onload = function() {
+          var parts = String(r.result).split(",");
+          imgMime = f.type || "image/jpeg";
+          imgBase64 = parts[1] || "";
+          document.getElementById("imgStatus").textContent = "Photo ready: " + f.name;
+        };
+        r.readAsDataURL(f);
+      };
+    }
+
+    function speakNow(t) {
+      if (!window.speechSynthesis) return;
+      window.speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(t.replace(/[*#]/g, ""));
+      var sel = document.getElementById("langSel");
+      if (sel) u.lang = sel.value;
+      window.speechSynthesis.speak(u);
+    }
+
+    function addBubble(who, txt, ai) {
+      var box = document.getElementById("chatBox");
+      if (!box) return;
+      var d = document.createElement("div");
+      d.className = ai ? "bg-white border p-3 rounded-xl space-y-1" : "bg-teal-600 text-white p-2.5 rounded-xl ml-auto max-w-[85%]";
+      var safe = txt.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>");
+      if (ai) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "bg-teal-50 text-teal-800 border px-2 py-0.5 rounded text-xs font-bold float-right";
+        b.textContent = "Bolo";
+        b.onclick = function() { speakNow(txt); };
+        d.appendChild(b);
+        var head = document.createElement("div");
+        head.className = "text-xs font-bold text-teal-700";
+        head.textContent = who;
+        var body = document.createElement("div");
+        body.innerHTML = safe;
+        d.appendChild(head);
+        d.appendChild(body);
+      } else {
+        d.innerHTML = "<div class='text-xs font-bold opacity-80'>" + who + "</div><div>" + safe + "</div>";
+      }
+      box.appendChild(d);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    var sendBtn = document.getElementById("sendBtn");
+    if (sendBtn) {
+      sendBtn.onclick = function() {
+        var k = (keyBox ? keyBox.value.trim() : "") || "";
+        if (!k) {
+          try { k = localStorage.getItem("gemini_key") || ""; } catch (e) {}
+        }
+        if (!k) {
+          if (keyMsg) keyMsg.textContent = "Pehle API key daal kar Save Key dabayein!";
+          return;
+        }
+        var msgEl = document.getElementById("msgBox");
+        var q = msgEl ? msgEl.value.trim() : "";
+        if (!q && !imgBase64) return;
+
+        addBubble("Aap", (q || "Report photo") + (imgBase64 ? " [Image]" : ""), false);
+        var parts = [];
+        if (imgBase64) parts.push({ inlineData: { mimeType: imgMime, data: imgBase64 } });
+        parts.push({ text: q || "Is report ki photo ko samjhayein, routine aur aage kya karna hai step-by-step batayein." });
+
+        historyList.push({ role: "user", parts: parts });
+        if (msgEl) msgEl.value = "";
+        imgBase64 = "";
+        if (imgFile) imgFile.value = "";
+        var imgSt = document.getElementById("imgStatus");
+        if (imgSt) imgSt.textContent = "";
+
+        addBubble("AI Doctor", "Jawab aa raha hai...", true);
+var models = ["gemini-2.5-flash", "gemini-3.5-flash", "gemini-3.8-flash"];
+
+        function callGemini(idx) {
+          var modelName = models[idx];
+          var url = "https://generativelanguage.googleapis.com/v1beta/models/" + modelName + ":generateContent?key=" + encodeURIComponent(k);
+
+          fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              systemInstruction: {
+                parts: [{ text: "Tum AI Health Doctor ho. Aasan bhasha mein poori detail, step-by-step routine, follow-up sawal do aur aakhir mein doctor se sampark karne ka note likho." }]
+              },
+              contents: historyList
+            })
+          })
+          .then(function(r) { return r.json(); })
+          .then(function(data) {
+            if (data.error && idx + 1 < models.length) {
+              callGemini(idx + 1);
+              return;
+            }
+            var box = document.getElementById("chatBox");
+            if (box && box.lastChild) box.removeChild(box.lastChild);
+
+            if (data.error) {
+              historyList.pop();
+              addBubble("AI Doctor", "API Error (" + modelName + "): " + data.error.message, true);
+              return;
+            }
+
+            var cand = data.candidates && data.candidates[0];
+            var ans = cand && cand.content && cand.content.parts && cand.content.parts[0] ? cand.content.parts[0].text : "";
+            if (!ans) {
+              historyList.pop();
+              addBubble("AI Doctor", "Khali response aaya hai, dobara try karein.", true);
+              return;
+            }
+
+            historyList.push({ role: "model", parts: [{ text: ans }] });
+            addBubble("AI Doctor", ans, true);
+            speakNow(ans);
+          })
+          .catch(function() {
+            var box = document.getElementById("chatBox");
+            if (box && box.lastChild) box.removeChild(box.lastChild);
+            historyList.pop();
+            addBubble("AI Doctor", "Network error aaya hai.", true);
+          });
+        }
+
+        callGemini(0);
+      };
+    }
+
+    var micBtn = document.getElementById("micBtn");
+    if (micBtn) {
+      micBtn.onclick = function() {
+        var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) return;
+        var rec = new SR();
+        var sel = document.getElementById("langSel");
+        if (sel) rec.lang = sel.value;
+        rec.onresult = function(e) {
+          var msgEl = document.getElementById("msgBox");
+          if (msgEl) msgEl.value = e.results[0][0].transcript;
+          if (sendBtn) sendBtn.click();
+        };
+        rec.start();
+      };
+    }
+
+    var lat = "", lon = "", list = [];
+    try { list = JSON.parse(localStorage.getItem("c_list") || "[]"); } catch (e) { list = []; }
+
+    function drawContacts() {
+      var b = document.getElementById("cBox");
+      if (!b) return;
+      b.innerHTML = list.map(function(x, i) {
+        var cName = x && (x.name || x.n) ? (x.name || x.n) : "Contact";
+        var cNum = x && (x.number || x.p) ? (x.number || x.p) : "";
+        return "<div class='flex items-center justify-between gap-2 bg-slate-50 border rounded px-3 py-1.5'>" +
+          "<span><b>" + cName + "</b>: " + cNum + "</span>" +
+          "<button type='button' data-index='" + i + "' class='bg-rose-600 text-white px-2 py-0.5 rounded text-xs'>Delete</button>" +
+          "</div>";
+      }).join("");
+    }
+    drawContacts();
+
+    var addC = document.getElementById("addC");
+    if (addC) {
+      addC.onclick = function() {
+        var nameEl = document.getElementById("cName");
+        var numEl = document.getElementById("cNum");
+        var n = nameEl ? nameEl.value.trim() : "";
+        var p = numEl ? numEl.value.trim() : "";
+        if (!n || !p) return;
+        list.push({ name: n, number: p });
+        try { localStorage.setItem("c_list", JSON.stringify(list)); } catch (e) {}
+        if (nameEl) nameEl.value = "";
+        if (numEl) numEl.value = "";
+        drawContacts();
+      };
+    }
+
+    var cBox = document.getElementById("cBox");
+    if (cBox) {
+      cBox.onclick = function(e) {
+        var btn = e.target.closest("button[data-index]");
+        if (!btn) return;
+        var idx = Number(btn.getAttribute("data-index"));
+        list.splice(idx, 1);
+        try { localStorage.setItem("c_list", JSON.stringify(list)); } catch (e) {}
+        drawContacts();
+      };
+    }
+
+    var gpsBtn = document.getElementById("gpsBtn");
+    if (gpsBtn) {
+      gpsBtn.onclick = function() {
+        var g = document.getElementById("gpsText");
+        if (g) g.textContent = "GPS nikal rahe hain...";
+        if (!navigator.geolocation) {
+          if (g) g.textContent = "GPS supported nahi hai.";
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(function(pos) {
+          lat = pos.coords.latitude.toFixed(6);
+          lon = pos.coords.longitude.toFixed(6);
+          if (g) {
+            g.innerHTML = "GPS: " + lat + ", " + lon + " <a target='_blank' href='https://www.google.com/maps?q=" + lat + "," + lon + "' class='underline font-bold'>Map</a>";
+          }
+        }, function() {
+          if (g) g.textContent = "Location permission allow karein.";
+        });
+      };
+    }
+
+    var sosBtn = document.getElementById("sosBtn");
+    if (sosBtn) {
+      sosBtn.onclick = function() {
+        if (!list.length) return;
+        var firstNum = list[0] && (list[0].number || list[0].p) ? String(list[0].number || list[0].p) : "";
+        var cleanNum = firstNum.replace(/\D/g, "");
+        if (!cleanNum) return;
+        var loc = lat ? ("https://www.google.com/maps?q=" + lat + "," + lon) : "";
+        var msg = encodeURIComponent("EMERGENCY SOS! Madad chahiye. " + loc);
+        window.open("https://wa.me/91" + cleanNum + "?text=" + msg, "_blank");
+      };
+    }
+  });
+  </script>
+</body>
+</html>

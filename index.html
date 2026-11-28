@@ -177,14 +177,17 @@
     var sendBtn = document.getElementById("sendBtn");
     if (sendBtn) {
       sendBtn.onclick = function() {
-        var k = (keyBox ? keyBox.value.trim() : "") || "";
+var k = (keyBox ? keyBox.value.trim() : "") || "";
         if (!k) {
           try { k = localStorage.getItem("gemini_key") || ""; } catch (e) {}
         }
-        if (!k) {
-          if (keyMsg) keyMsg.textContent = "Pehle API key daal kar Save Key dabayein!";
-          return;
+        if (!k && typeof DEFAULT_KEY !== "undefined") {
+          k = DEFAULT_KEY;
         }
+        if (!k) {
+          if (keyMsg) keyMsg.textContent = "Pehle API key daal kar Save Key dabayein.";
+          return;
+        }        
         var msgEl = document.getElementById("msgBox");
         var q = msgEl ? msgEl.value.trim() : "";
         if (!q && !imgBase64) return;
